@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<title>Magic Air Studio Pro — AI Gesture Drawing Experience</title>
+<meta name="description" content="Create art using only your hand. A browser-based AI hand-tracking drawing studio." />
+
+<!-- ============ FONTS ============ -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- ============ STYLES ============ -->
+<link rel="stylesheet" href="style.css">
+
+<!-- ============ FAVICON (inline SVG, no external asset needed) ============ -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%2305060f'/%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%2300f5ff' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%23ff2ee6'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<!-- =========================================================
+     LOADING / BOOT SCREEN
+========================================================= -->
+<section id="boot-screen" class="boot-screen" role="status" aria-live="polite">
+  <div class="boot-bg-glow"></div>
+
+  <div class="boot-content">
+    <div class="boot-hand-scan" aria-hidden="true">
+      <svg viewBox="0 0 220 260" class="hand-scan-svg">
+        <!-- Stylised hand skeleton path, stroke-drawn on load -->
+        <g class="hand-scan-lines">
+          <path class="scan-path" d="M60 230 L58 140 Q58 120 66 118 Q74 120 74 140 L76 210" />
+          <path class="scan-path" d="M76 210 L80 100 Q80 80 90 80 Q100 80 100 100 L100 205" />
+          <path class="scan-path" d="M100 205 L104 90 Q104 68 116 68 Q128 68 128 90 L126 205" />
+          <path class="scan-path" d="M126 205 L132 105 Q132 86 142 86 Q152 86 152 105 L150 200" />
+          <path class="scan-path" d="M150 200 L164 150 Q172 138 180 146 Q186 154 180 166 L160 215 Q150 236 128 238 L92 238 Q68 236 62 216 L60 230" />
+        </g>
+        <g class="hand-scan-dots">
+          <circle cx="66" cy="118" r="4"></circle>
+          <circle cx="90" cy="80" r="4"></circle>
+          <circle cx="116" cy="68" r="4"></circle>
+          <circle cx="142" cy="86" r="4"></circle>
+          <circle cx="180" cy="146" r="4"></circle>
+        </g>
+      </svg>
+      <div class="scan-sweep"></div>
+    </div>
+
+    <h1 class="boot-title">Magic Air <span>Studio Pro</span></h1>
+    <p class="boot-tagline">Create Art Using Only Your Hand.</p>
+
+    <div class="boot-steps" id="boot-steps">
+      <div class="boot-step" data-step="0"><span class="step-dot"></span>AI Initializing…</div>
+      <div class="boot-step" data-step="1"><span class="step-dot"></span>Checking Camera…</div>
+      <div class="boot-step" data-step="2"><span class="step-dot"></span>Loading Hand Tracking…</div>
+      <div class="boot-step" data-step="3"><span class="step-dot"></span>Ready!</div>
+    </div>
+
+    <div class="boot-progress-track">
+      <div class="boot-progress-fill" id="boot-progress-fill"></div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     MAIN APPLICATION
+========================================================= -->
+<div id="app" class="app hidden" aria-hidden="true">
+
+  <!-- ---------- ANIMATED BACKGROUND ---------- -->
+  <div class="bg-layer" aria-hidden="true">
+    <div class="bg-gradient"></div>
+    <div class="bg-rays"></div>
+    <div class="bg-orb orb-a"></div>
+    <div class="bg-orb orb-b"></div>
+    <div class="bg-orb orb-c"></div>
+    <canvas id="particles-canvas" class="bg-particles"></canvas>
+  </div>
+
+  <!-- ---------- TOP BAR ---------- -->
+  <header class="topbar glass">
+    <div class="topbar-left">
+      <div class="wordmark">
+        <span class="wordmark-icon">✦</span>
+        <span class="wordmark-text">MAGIC AIR <strong>STUDIO PRO</strong></span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="status-pill" id="hand-status-pill" data-state="searching">
+        <span class="status-dot"></span>
+        <span class="status-label" id="hand-status-label">Searching…</span>
+        <span class="status-confidence" id="hand-confidence"></span>
+      </div>
+      <div class="status-pill gesture-pill" id="gesture-pill">
+        <span class="gesture-icon" id="gesture-icon">✋</span>
+        <span class="status-label" id="gesture-label">No Gesture</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <span class="clock mono" id="live-clock">00:00:00</span>
+      <span class="fps-counter mono" id="fps-counter" title="Frames per second">60 FPS</span>
+      <button class="icon-btn" id="music-toggle" title="Toggle background music" aria-label="Toggle background music">🎵</button>
+      <button class="icon-btn" id="theme-toggle" title="Switch theme" aria-label="Switch theme">🌓</button>
+      <button class="icon-btn" id="fullscreen-toggle" title="Toggle fullscreen" aria-label="Toggle fullscreen">⛶</button>
+      <button class="icon-btn" id="sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">☰</button>
+    </div>
+  </header>
+
+  <!-- ---------- MAIN LAYOUT ---------- -->
+  <main class="main-layout">
+
+    <!-- ===== LEFT DOCK: colors / brush / modes ===== -->
+    <aside class="left-dock glass">
+
+      <div class="dock-section">
+        <h3 class="dock-title">Color</h3>
+        <div class="color-grid" id="color-grid">
+          <button class="color-swatch" data-color="#ff3b5c" style="--c:#ff3b5c" title="Red" aria-label="Red"></button>
+          <button class="color-swatch" data-color="#2f8bff" style="--c:#2f8bff" title="Blue" aria-label="Blue"></button>
+          <button class="color-swatch" data-color="#2fe88f" style="--c:#2fe88f" title="Green" aria-label="Green"></button>
+          <button class="color-swatch" data-color="#ffd12f" style="--c:#ffd12f" title="Yellow" aria-label="Yellow"></button>
+          <button class="color-swatch" data-color="#a13bff" style="--c:#a13bff" title="Purple" aria-label="Purple"></button>
+          <button class="color-swatch" data-color="#ff5fd6" style="--c:#ff5fd6" title="Pink" aria-label="Pink"></button>
+          <button class="color-swatch" data-color="#ff8a2f" style="--c:#ff8a2f" title="Orange" aria-label="Orange"></button>
+          <button class="color-swatch" data-color="#f5f7ff" style="--c:#f5f7ff" title="White" aria-label="White"></button>
+          <button class="color-swatch rainbow-swatch" data-color="rainbow" title="Rainbow Mode" aria-label="Rainbow Mode">🌈</button>
+        </div>
+      </div>
+
+      <div class="dock-section">
+        <h3 class="dock-title">Brush Size</h3>
+        <div class="brush-row" id="brush-row">
+          <button class="brush-btn" data-size="6"><span class="brush-dot" style="width:6px;height:6px"></span></button>
+          <button class="brush-btn" data-size="12"><span class="brush-dot" style="width:12px;height:12px"></span></button>
+          <button class="brush-btn" data-size="20"><span class="brush-dot" style="width:20px;height:20px"></span></button>
+          <button class="brush-btn" data-size="30"><span class="brush-dot" style="width:30px;height:30px"></span></button>
+        </div>
+      </div>
+
+      <div class="dock-section">
+        <h3 class="dock-title">Effect Mode</h3>
+        <div class="mode-grid" id="mode-grid">
+          <button class="mode-btn active" data-mode="neon">✨<span>Neon</span></button>
+          <button class="mode-btn" data-mode="rainbow">🌈<span>Rainbow</span></button>
+          <button class="mode-btn" data-mode="galaxy">🌌<span>Galaxy</span></button>
+          <button class="mode-btn" data-mode="fire">🔥<span>Fire</span></button>
+          <button class="mode-btn" data-mode="ice">❄️<span>Ice</span></button>
+          <button class="mode-btn" data-mode="electric">⚡<span>Electric</span></button>
+          <button class="mode-btn" data-mode="smoke">💨<span>Smoke</span></button>
+          <button class="mode-btn" data-mode="magicdust">✴️<span>Magic Dust</span></button>
+        </div>
+      </div>
+
+      <div class="dock-section dock-actions">
+        <button class="action-btn" id="save-btn" title="Save as PNG (S)">💾 <span>Save</span></button>
+        <button class="action-btn" id="screenshot-btn" title="Screenshot (V)">📸 <span>Screenshot</span></button>
+        <button class="action-btn danger" id="clear-btn" title="Clear canvas (Thumbs Up)">🗑️ <span>Clear</span></button>
+      </div>
+    </aside>
+
+    <!-- ===== CENTER STAGE: camera + canvas ===== -->
+    <section class="stage-wrap">
+      <div class="stage glass" id="stage" data-hand="searching">
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="draw-canvas"></canvas>
+        <canvas id="fx-canvas"></canvas>
+        <canvas id="landmark-canvas"></canvas>
+
+        <!-- Paused overlay -->
+        <div class="paused-banner hidden" id="paused-banner">✊ Drawing Paused</div>
+
+        <!-- Camera error overlay -->
+        <div class="camera-error hidden" id="camera-error">
+          <div class="camera-error-icon">🚫</div>
+          <h3 id="camera-error-title">Camera Unavailable</h3>
+          <p id="camera-error-desc">We couldn't access your webcam.</p>
+          <button class="action-btn" id="camera-retry-btn">Try Again</button>
+        </div>
+
+        <!-- Brush size / color live indicator -->
+        <div class="brush-indicator" id="brush-indicator">
+          <span class="brush-indicator-dot" id="brush-indicator-dot"></span>
+        </div>
+
+        <!-- Confirm-clear dialog -->
+        <div class="confirm-dialog hidden" id="confirm-dialog">
+          <div class="confirm-card glass">
+            <div class="confirm-icon">🗑️</div>
+            <h3>Clear Drawing?</h3>
+            <p>This will erase your entire canvas. This can't be undone.</p>
+            <div class="confirm-actions">
+              <button class="action-btn" id="confirm-yes">Yes, Clear It</button>
+              <button class="action-btn ghost" id="confirm-no">No, Keep It</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Save success toast -->
+        <div class="toast hidden" id="save-toast">✅ Artwork saved!</div>
+      </div>
+
+      <!-- Quick instructions strip -->
+      <div class="hint-strip glass">
+        <span>☝️ Index = Draw</span>
+        <span>✌️ Two Fingers = Erase</span>
+        <span>✊ Fist = Pause</span>
+        <span>✋ Palm = Resume</span>
+        <span>👍 Thumbs Up = Clear</span>
+      </div>
+    </section>
+
+    <!-- ===== RIGHT SIDEBAR ===== -->
+    <aside class="right-sidebar glass" id="right-sidebar">
+      <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+
+      <div class="sidebar-section">
+        <h3>Instructions</h3>
+        <p>Show one hand to the camera. Lift only your index finger to draw glowing strokes in the air. Combine gestures below to control the studio — no mouse needed.</p>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Gesture Guide</h3>
+        <ul class="gesture-list">
+          <li><span>☝️</span> Index Finger — <strong>Draw</strong></li>
+          <li><span>✌️</span> Two Fingers — <strong>Erase</strong></li>
+          <li><span>✊</span> Closed Fist — <strong>Pause</strong></li>
+          <li><span>✋</span> Open Palm — <strong>Resume</strong></li>
+          <li><span>👍</span> Thumbs Up — <strong>Clear Canvas</strong></li>
+          <li><span>✌️↔️</span> Victory (spread) — <strong>Screenshot</strong></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Keyboard Shortcuts</h3>
+        <ul class="key-list">
+          <li><kbd>S</kbd> Save PNG</li>
+          <li><kbd>V</kbd> Screenshot</li>
+          <li><kbd>C</kbd> Clear canvas</li>
+          <li><kbd>M</kbd> Toggle music</li>
+          <li><kbd>F</kbd> Fullscreen</li>
+          <li><kbd>1–4</kbd> Brush size</li>
+        </ul>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Session Stats</h3>
+        <div class="stats-grid">
+          <div class="stat-card"><span class="stat-value mono" id="stat-strokes">0</span><span class="stat-label">Strokes</span></div>
+          <div class="stat-card"><span class="stat-value mono" id="stat-time">00:00</span><span class="stat-label">Time Drawing</span></div>
+          <div class="stat-card"><span class="stat-value mono" id="stat-colors">0</span><span class="stat-label">Colors Used</span></div>
+          <div class="stat-card"><span class="stat-value mono" id="stat-distance">0</span><span class="stat-label">Distance (px)</span></div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Project Info</h3>
+        <p class="mono small-print">MediaPipe Hands · Canvas API · Web Audio API<br>Version <span id="version-tag">2.0.0</span></p>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>Developer Credits</h3>
+        <p class="small-print">Designed &amp; built by <strong>Pranav Pandiri</strong></p>
+        <p class="small-print"><a href="https://www.linkedin.com/in/pranavpandiri/" target="_blank" rel="noopener noreferrer">LinkedIn</a></p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Confetti canvas overlay (for celebratory moments) -->
+  <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
+</div>
+
+<!-- =========================================================
+     LIBRARIES (MediaPipe Hands + Camera Utils via CDN)
+========================================================= -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+<script src="script.js"></script>
+</body>
+</html>
