@@ -125,7 +125,7 @@ Released for educational use. Free to use, modify, and extend for coursework, po
 
 ## 👤 Developer
 
-**Pranav**
+**Pranav Pandiri**
 B.Tech Student, 
 
 
