@@ -126,7 +126,7 @@ Released for educational use. Free to use, modify, and extend for coursework, po
 ## 👤 Developer
 
 **Pranav Pandiri**
-B.Tech Student, 
+
 
 
 Built as a showcase of real-time computer vision and creative front-end engineering, entirely in the browser.
